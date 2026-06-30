@@ -1,0 +1,11 @@
+Echo Echolocation Call 
+
+t trill 
+
+lqcfc Long Quasi-Constant Frequency Call
+
+dc Distress Call
+
+cc Chevron Call
+
+

@@ -1,0 +1,59 @@
+# load/install whats necessary
+install.packages("patchwork")
+library(ggplot2)
+library(dplyr)
+library(patchwork)
+
+#load actual file
+data <- read.csv("/Users/hilaryarteaga/Downloads/bioaccoustics.csv")
+
+#set up x axis in order of activity
+behavior_order <- c("Echolocating", "Moving", "Wing Flapping", "Squabble", "Contact", "Grooming", "Roosting")
+data$Behavior <- factor(data$Behavior, levels = behavior_order)
+
+#create sleek color palette
+journal_theme <- theme_classic() + 
+  theme(
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1, size = 10, color = "black"),
+    axis.text.y = element_text(size = 10, color = "black"),
+    axis.title.x = element_blank(), # Skipping the X title because the labels speak for themselves
+    axis.title.y = element_text(face = "plain", size = 11, color = "black"),
+    plot.margin = margin(6, 6, 6, 6)
+  )
+
+#build 4 plots individually
+
+#plot 1: total duration on a log scale
+p1 <- ggplot(data, aes(x = Behavior, y = total_duration)) +
+  geom_boxplot(outlier.size = 1, width = 0.5, color = "black", fill = "white") +
+  scale_y_log10() + 
+  labs(y = "total duration (s)") +
+  journal_theme
+
+#plot 2: mean bout duration 
+p2 <- ggplot(data, aes(x = Behavior, y = mean_bout_duration)) +
+  geom_boxplot(outlier.size = 1, width = 0.5, color = "black", fill = "white") +
+  labs(y = "mean bout duration (s)") +
+  journal_theme
+
+#plot 3: number of bouts 
+p3 <- ggplot(data, aes(x = Behavior, y = n_bouts)) +
+  geom_boxplot(outlier.size = 1, width = 0.5, color = "black", fill = "white") +
+  labs(y = "number of bouts (count)") +
+  journal_theme
+
+#plot 4: proportion of time
+p4 <- ggplot(data, aes(x = Behavior, y = proportion_time)) +
+  geom_boxplot(outlier.size = 1, width = 0.5, color = "black", fill = "white") +
+  labs(y = "proportion of time") +
+  journal_theme
+
+#merge it all together in 2x2 style layout
+final_plot <- (p1 + p2) / (p3 + p4)
+
+# load the final result
+print(final_plot)
+
+#save file into downloads folder
+ggsave("/Users/hilaryarteaga/Downloads/behavioral_profiles_2x2.png", 
+       plot = final_plot, width = 7, height = 7, units = "in", dpi = 300)
