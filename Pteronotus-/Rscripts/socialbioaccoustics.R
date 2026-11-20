@@ -211,18 +211,14 @@ combined_data$call.type[combined_data$call.type=="TC"]<-"T"
 
 combined_data$call.type[combined_data$call.type=="CPC"]<-"CC"
 
+combined_data$call.type[combined_data$call.type=="LHQCFC"]<-"LQCFC"
+
+
 write_csv(combined_data, "C:\\Users\\sloth\\Documents\\GitHub\\Pteronotus-\\PteronotusR\\bioaccoustics.csv")
 
 combined_data <- read_csv("C:\\Users\\sloth\\Documents\\GitHub\\Pteronotus-\\PteronotusR\\bioaccoustics.csv")
 
 
-#summary data
-call_percentages <- onlycalls %>%
-  group_by(call.type) %>%
-  summarise(
-    n = n(),
-    percentage = n() / nrow(combined_data) * 100
-  )
 
 #filtering by signal to noise ratio
 #first checking what snr rate looks like
@@ -234,14 +230,50 @@ combined_data <- combined_data[combined_data$snr_db > 5, ]
 
 
 #remove start and end time 
-combined_data[ , c('start.time', 'end.time', 'Trial', 'X.', 'snr_db', 'interval')] <- list(NULL)
+combined_data[ , c('start.time', 'end.time', 'X.', 'snr_db', 'interval')] <- list(NULL)
 
 onlycalls <- subset(combined_data, call.type != 'Noise' & call.type != 'Unknown')
 
 onlysoc <- subset(combined_data, call.type != 'echo' & call.type != 'Noise' & call.type != 'Unknown')
 
+#summary data
+call_percentages <- onlycalls %>%
+  group_by(call.type) %>%
+  summarise(
+    n = n(),
+    percentage = n() / nrow(combined_data) * 100
+  )
+
+
 #messign with colors
 pal <- cols25(13)
+
+#looking at call distribution
+ggplot(onlysoc, aes(x = factor(Trial), fill = call.type)) +
+  geom_bar(color = "black") + 
+  theme_minimal() + 
+  theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank()) + 
+  labs(title = " ", x = "Trial", y = "Count", fill = "Call Type") + 
+  theme(text = element_text(size = 25, family = "serif")) + 
+  scale_fill_viridis_d(option = "turbo")
+
+#adding trial type
+onlysoc <- onlysoc %>% mutate(trial.type =
+                     case_when(Trial == 4 ~ "MF",
+                               Trial == 5 ~ "MF", 
+                               Trial == 6 ~ "MM",
+                               Trial == 7 ~ "MF",
+                               Trial == 9 ~ "MM")
+)
+
+#facet wrap by trial type
+ggplot(onlysoc, aes(x = factor(Trial), fill = call.type)) +
+  geom_bar(color = "black") + 
+  theme_minimal() + 
+  theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank()) + 
+  labs(title = " ", x = "Trial", y = "Count", fill = "Call Type") + 
+  theme(text = element_text(size = 25, family = "serif")) + 
+  scale_fill_viridis_d(option = "turbo") + facet_wrap( ~ trial.type, scales = "free_x")
 
 
 #pca
@@ -314,8 +346,116 @@ layout <- socc_umap[["layout"]]
 layout <- data.frame(layout)
 soccumap <- cbind(layout, onlysoccombo$call.type)
 
-umapsocc_fig <- plot_ly(soccumap, x = ~X1, y= ~X2, color = ~onlysoccombo$call.type, type = 'scatter', mode = 'markers', colors = pal , marker = list(size = 10, line = list(color = "black", width = 1)))
-umapsocc_fig 
+umapsocc_fig <- plot_ly(soccumap, x = ~X1, y= ~X2, color = ~onlysoccombo$call.type, type = 'scatter', mode = 'markers', colors = pal, marker = list(size = 10, line = list(color = "black", width = 1)))
+umapsocc_fig
+
+save_image(umapsocc_fig, "umap_plot.pdf", width = 1200, height = 800)
+
+#testing out adding ellipses
+plot_df <- data.frame(X1 = soccumap$X1, X2 = soccumap$X2,
+                      call.type = onlysoccombo$call.type)
+
+# One color per call type, in the order plotly uses (factor levels)
+lv   <- levels(factor(plot_df$call.type))
+cols <- setNames(unname(pal)[seq_along(lv)], lv)
+
+# Points on an ellipse that encloses `level` of a group's points
+ell_pts <- function(x, y, level = 0.8, n = 100) {
+  m  <- c(mean(x), mean(y))
+  e  <- eigen(cov(cbind(x, y)))
+  r  <- sqrt(qchisq(level, 2))
+  th <- seq(0, 2 * pi, length.out = n)
+  p  <- t(m + r * e$vectors %*% diag(sqrt(e$values)) %*% rbind(cos(th), sin(th)))
+  data.frame(X1 = p[, 1], X2 = p[, 2])
+}
+
+umapsocc_fig <- plot_ly(plot_df, x = ~X1, y = ~X2, color = ~call.type, colors = cols,
+                        type = "scatter", mode = "markers",
+                        marker = list(size = 10, line = list(color = "black", width = 1)))
+
+# Add an ellipse for every group with at least 5 points
+for (g in lv) {
+  d <- plot_df[plot_df$call.type == g, ]
+  if (nrow(d) < 5) next
+  e <- ell_pts(d$X1, d$X2, level = 0.8)
+  umapsocc_fig <- add_trace(umapsocc_fig, data = e, x = ~X1, y = ~X2,
+                            type = "scatter", mode = "lines",
+                            line = list(color = cols[[g]], width = 2),
+                            legendgroup = g, showlegend = FALSE,
+                            hoverinfo = "none", inherit = FALSE)
+}
+umapsocc_fig
+
+
+#this ellipses shit suuuucks let me try smth diff
+
+keep <- c("B", "BQCFC", "CC", "DC", "FOC", "LQCFC", "QCFC", "VC")   # types used in the forest
+df <- plot_df[plot_df$call.type %in% keep, ]
+
+ggplot(df, aes(X1, X2)) +
+  geom_point(data = df[, c("X1", "X2")], colour = "grey85", size = 0.6) +   # all calls in the background
+  geom_point(aes(colour = call.type), size = 1.2) +
+  facet_wrap(~call.type) +
+  guides(colour = "none") +
+  theme_classic()
+
+#okay this is substantially better, let me actually do this with the full one too
+
+keep <- c("B", "BQCFC", "CC", "DC", "FOC", "LQCFC", "QCFC", "VC")
+df <- plot_df[plot_df$call.type %in% keep, ]
+
+# Figure 3 ----------------------------------------------------------------
+
+
+# Copy of all calls to form the "All" panel
+df$panel     <- df$call.type
+all_df       <- df
+all_df$panel <- "All Call Types"
+both         <- rbind(all_df, df)
+both$panel   <- factor(both$panel, levels = c("All Call Types", keep))
+
+# Draw CC first so the rarer types sit on top of it
+both <- both[order(both$call.type != "CC"), ]
+
+ggplot(both, aes(X1, X2)) +
+  geom_point(data = df[, c("X1", "X2")], colour = "grey85", size = 0.6) +  # gray background in every panel
+  geom_point(aes(colour = call.type), size = 1.2) +
+  facet_wrap(~panel) +
+  labs(colour = "Call type") +
+  theme_classic(base_size = 15) +
+  theme(legend.position = "none")
+
+
+# nonsense i did not use --------------------------------------------------
+
+
+
+#okay they want me to do the umap but with color being trial to make sure they dont group
+
+#pca and umap of the combined calls
+
+traits_socc<- onlysoccombo[2:98]
+pca_socc <- prcomp(traits_socc, scale= TRUE)
+summary(pca_socc)
+
+socpcac <- autoplot(pca_socc, data = onlysoccombo, color = 'Trial')
+socpcac <- socpcac + theme_bw()
+socpcac
+
+pal <- tableau20(5)[c("#142459", "#19AADE", "#10E4BD", "#DB4CB2", "#C7F9EE")] 
+
+
+
+#2d umap
+socc_umap <- umap(traits_socc, n_components = 2)
+labels_socc <- onlysoccombo[, "Trial"]
+layout <- socc_umap[["layout"]]
+layout <- data.frame(layout)
+soccumap <- cbind(layout, onlysoccombo$Trial)
+
+umapsocc_trial_fig <- plot_ly(soccumap, x = ~X1, y= ~X2, color = ~factor(onlysoccombo$Trial), type = 'scatter', mode = 'markers', marker = list(size = 10, line = list(color = "black", width = 1)))
+umapsocc_trial_fig 
+
 
 #taking out cc cause why are there so damn many of those
 onlysoccombo1 <- subset(onlysoccombo, call.type != 'CC')
@@ -384,6 +524,8 @@ soccumap1 <- cbind(layout, onlysoccombo1$call.type)
 
 umapsocc_fig <- plot_ly(soccumap, x = ~X1, y= ~X2, color = ~onlysoccombo$call_category, type = 'scatter', mode = 'markers', colors = pal , marker = list(size = 10, line = list(color = "black", width = 1)))
 umapsocc_fig 
+
+save_image(umapsocc_fig, "umapcpmbo_plot.pdf", width = 1200, height = 800)
 
 #testing a couple different grouping stats
 
@@ -551,6 +693,10 @@ combodata$call.type[combodata$call.type=="CPC"]<-"CC"
 combodata$call.type[combodata$call.type=="TC"]<-"T"
 
 combodata$call.type[combodata$call.type=="Search Call"]<-"B"
+
+combodata$call.type[combodata$call.type=="LHQCFC"]<-"LQCFC"
+
+
 
 pal_pretty <- c("#C77CFF", "#FF69B4", "#4169E1", "#DA70D6", "#1E90FF",
                 "#FF1493", "#6495ED", "#BA55D3", "#87CEEB", "#FF82AB",

@@ -28,10 +28,11 @@ library(MASS)
 library(stats)
 library(readr)
 library(janitor)
-library(lubridate)
+library(lubridate)[]
 library(rstatix)
 library(patchwork)
 library(ggsci)
+library(scales)
 
 select <- dplyr::select
 filter <- dplyr::filter
@@ -140,6 +141,11 @@ cat(sprintf("Unmatched A: %d  |  B: %d\n",
 #onlysoc
 socresults <- subset(results, call.type != 'echo' & call.type != 'Noise' & call.type != 'Unknown')
 
+#lol i need one with echos
+
+socresults1 <- subset(audio, call.type != 'Noise' & call.type != 'Unknown')
+
+
 #i should have done this first whatever
 
 socresults$call.type[socresults$call.type=="squackB"]<-"DC"
@@ -155,6 +161,59 @@ socresults$call.type[socresults$call.type=="HQCFC"]<-"VC"
 socresults$call.type[socresults$call.type=="CPC"]<-"CC"
 
 socresults$call.type[socresults$call.type=="Search Call"]<-"B"
+
+socresults$call.type[socresults$call.type=="LHQCFC"]<-"LQCFC"
+
+
+#echo dataframe
+
+socresults1$call.type[socresults1$call.type=="squackB"]<-"DC"
+
+socresults1$call.type[socresults1$call.type=="TC"]<-"T"
+
+socresults1$call.type[socresults1$call.type=="QCFHC"]<-"VC"
+
+socresults1$call.type[socresults1$call.type=="UVC"]<-"VC"
+
+socresults1$call.type[socresults1$call.type=="HQCFC"]<-"VC"
+
+socresults1$call.type[socresults1$call.type=="CPC"]<-"CC"
+
+socresults1$call.type[socresults1$call.type=="Search Call"]<-"B"
+
+socresults1$call.type[socresults1$call.type=="echo"]<-"Echo"
+
+socresults1$call.type[socresults1$call.type=="LHQCFC"]<-"LQCFC"
+
+
+#summary graph
+ggplot(socresults1, aes(x = fct_rev(fct_infreq(call.type)))) +
+  geom_bar(fill = "darkgreen") +
+  coord_flip() +
+  geom_text(
+    aes(label = percent(after_stat(count / sum(count)), accuracy = 0.1)),
+    stat = "count",
+    hjust = -0.5
+  ) +
+  labs(x = "Call type", y = "Count") +
+  theme_minimal()
+
+socresults2 <- subset(socresults1, call.type != 'Echo')
+
+#onlysoc percentage graph
+
+ggplot(socresults2, aes(x = fct_rev(fct_infreq(call.type)))) +
+  geom_bar(fill = "darkgreen") +
+  coord_flip() +
+  geom_text(
+    aes(label = percent(after_stat(count / sum(count)), accuracy = 0.1)),
+    stat = "count",
+    hjust = -0.5
+  ) +
+  labs(x = "Call type", y = "Count") +
+  theme_minimal()
+
+
 
 
 socresults <- socresults |>
@@ -185,7 +244,7 @@ ggplot(summary_df,
            fill = prop)) +
   geom_tile() +
   scale_fill_viridis_c(labels = scales::percent, direction = -1, option = "magma") +
-  theme_classic() + theme(text=element_text(size=25)) + labs(title = " ", x = "Behavioral Category", y = "Call Type", fill = "") + 
+  theme_classic() + theme(text=element_text(size=25, family ="serif")) + labs(title = " ", x = "Behavioral Category", y = "Call Type", fill = "") + 
   geom_text(aes(label = n, color = prop > 0.5), size = 5) +
   scale_color_manual(values = c("TRUE" = "white", "FALSE" = "black"), guide = "none") 
 
@@ -213,7 +272,7 @@ ggplot(summary_dfc,
            fill = prop)) +
   geom_tile() +
   scale_fill_viridis_c(labels = scales::percent, direction = -1, option = "magma") +
-  theme_classic() + theme(text=element_text(size=25)) + labs(title = " ", x = "Behavioral Category", y = "Call Type", fill = "") + 
+  theme_classic() + theme(text=element_text(size=25)) + labs(title = " ", x = "Behavioral Category", y = "Call Type", fill = "", family = "serif") + 
   geom_text(aes(label = n, color = prop > 0.5), size = 5) +
   scale_color_manual(values = c("TRUE" = "white", "FALSE" = "black"), guide = "none") 
 
@@ -798,7 +857,7 @@ socresults <- socresults |>
   )
 
 
-socresultsnocc_fil <- subset(socresults_filtered, call.type != 'CC')
+socresultsnocc_fil <- subset(socresultsfilter, call.type != 'CC')
 
 summary_df7f <- socresultsnocc_fil |>
   pivot_longer(
@@ -815,10 +874,58 @@ summary_df7f <- socresultsnocc_fil |>
 summary_df7f <- summary_df7f |>
   filter(!(is.na(behavior)))
 
+#this ones actually good, proportion of call type by behavior
 
 ggplot(summary_df7f, aes(y = behavior, x = prop, fill = call.type)) +
   geom_col(color = "black") + theme_minimal() + theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank()) + labs(title = " ", x = "Proportion", y = "Behavior", fill = "Call Type") + theme(text=element_text(size=25)) + scale_fill_viridis_d(option = "turbo")
 
+#testing a new and improved heat map
+# Add rows for call type x behavior pairs with no calls, so they show as 0 instead of blank
+heat_df <- complete(summary_df7f, behavior, call.type, fill = list(prop = 0))
+
+ggplot(heat_df, aes(x = call.type, y = behavior, fill = prop)) +
+  geom_tile(color = "white", linewidth = 0.8) +
+  scale_fill_viridis_c(option = "magma", direction = -1) +
+  labs(x = "Call Type", y = "Behavior", fill = "Proportion") +
+  theme_minimal() +
+  theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(),
+        text = element_text(size = 25))
+#adding labels
+
+heat_df <- complete(summary_df7f, behavior, call.type, fill = list(prop = 0, n = 0))
+
+# Totals for the axis labels
+tot_b <- tapply(heat_df$n, heat_df$behavior, sum)
+tot_c <- tapply(heat_df$n, heat_df$call.type, sum)
+
+ggplot(heat_df, aes(x = call.type, y = behavior, fill = prop)) +
+  geom_tile(color = "white", linewidth = 0.8) +
+  geom_text(aes(label = ifelse(n > 0, n, ""), colour = prop > 0.35), size = 6) +   # calls per tile
+  scale_colour_manual(values = c("black", "white"), guide = "none") +              # white text on dark tiles
+  scale_fill_viridis_c(option = "magma", direction = -1) +
+  scale_y_discrete(labels = function(b) paste0(b, " (n=", tot_b[b], ")")) +
+  scale_x_discrete(labels = function(x) paste0(x, "\n(n=", tot_c[x], ")")) +
+  labs(x = "Call Type", y = "Behavior", fill = "Proportion") +
+  theme_minimal() +
+  theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(),
+        text = element_text(size = 25))
+
+#what the hell is a bubble plot...its ugly
+mat <- xtabs(n ~ behavior + call.type, data = heat_df)
+res <- suppressWarnings(chisq.test(mat)$stdres)      # standardized residuals
+
+bub <- as.data.frame(as.table(res)); names(bub) <- c("behavior", "call.type", "resid")
+bub$n <- as.data.frame(as.table(mat))$Freq
+lim <- max(abs(bub$resid))
+
+ggplot(bub, aes(call.type, behavior)) +
+  geom_point(aes(size = n, fill = resid), shape = 21, colour = "grey30") +
+  scale_size_area(max_size = 14, name = "Calls") +
+  scale_fill_gradient2(low = "#2c7bb6", mid = "white", high = "#d7191c",
+                       limits = c(-lim, lim), name = "Observed vs\nexpected") +
+  labs(x = "Call Type", y = "Behavior") +
+  theme_minimal() +
+  theme(text = element_text(size = 22))
 
 #were just messing around down here
 
@@ -871,7 +978,7 @@ resid_matrix <- chisq_result$stdres
 # visualize
 corrplot(resid_matrix, is.cor = FALSE, method = "color",
          tl.col = "black", tl.srt = 45,
-         col = colorRampPalette(c("blue", "white", "red"))(200),
+         col = colorRampPalette(c("purple", "white", "darkgreen"))(200),
          addgrid.col = "grey")
 
 
