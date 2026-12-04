@@ -185,7 +185,7 @@ combined_data$call.type[combined_data$call.type=="Echo"]<-"echo"
 
 combined_data$call.type[combined_data$call.type=="A"]<-"CC"
 
-combined_data$call.type[combined_data$call.type=="feedign buzz"]<-"Search Call"
+combined_data$call.type[combined_data$call.type=="feedign buzz"]<-"B"
 
 combined_data$call.type[combined_data$call.type=="Search Call"]<-"B"
 
@@ -213,6 +213,12 @@ combined_data$call.type[combined_data$call.type=="CPC"]<-"CC"
 
 combined_data$call.type[combined_data$call.type=="LHQCFC"]<-"LQCFC"
 
+combined_data$call.type[combined_data$call.type=="LHQCFC"]<-"LQCFC"
+
+
+combined_data$call.type[combined_data$call.type=="Search Call"]<-"B"
+
+
 
 write_csv(combined_data, "C:\\Users\\sloth\\Documents\\GitHub\\Pteronotus-\\PteronotusR\\bioaccoustics.csv")
 
@@ -236,8 +242,16 @@ onlycalls <- subset(combined_data, call.type != 'Noise' & call.type != 'Unknown'
 
 onlysoc <- subset(combined_data, call.type != 'echo' & call.type != 'Noise' & call.type != 'Unknown')
 
-#summary data
+#summary data all calls
 call_percentages <- onlycalls %>%
+  group_by(call.type) %>%
+  summarise(
+    n = n(),
+    percentage = n() / nrow(combined_data) * 100
+  )
+
+#summary data social calls
+call_percentagessoc <- onlysoc %>%
   group_by(call.type) %>%
   summarise(
     n = n(),
