@@ -33,6 +33,7 @@ library(rstatix)
 library(patchwork)
 library(ggsci)
 library(scales)
+library(rmarkdown)
 
 select <- dplyr::select
 filter <- dplyr::filter

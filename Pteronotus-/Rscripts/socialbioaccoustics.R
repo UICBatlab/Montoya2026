@@ -213,8 +213,6 @@ combined_data$call.type[combined_data$call.type=="CPC"]<-"CC"
 
 combined_data$call.type[combined_data$call.type=="LHQCFC"]<-"LQCFC"
 
-combined_data$call.type[combined_data$call.type=="LHQCFC"]<-"LQCFC"
-
 
 combined_data$call.type[combined_data$call.type=="Search Call"]<-"B"
 
