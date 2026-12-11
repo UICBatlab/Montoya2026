@@ -64,11 +64,11 @@ combined_data <- bind_rows(dfs)
 
 # Filter out short echolocation calls — keep only social calls
 social_calls <- combined_data %>%
-  filter(duration >= 0.00318)
+ filter(duration >= 0.00318)
 
 #all the echos can live in here
 echo_calls <- combined_data %>%
-  filter(duration >= 0.00193 & duration <= 0.00317)
+ filter(duration >= 0.00193 & duration <= 0.00317)
 
 #exporting the csv
 write_csv(social_calls, "C:\\Users\\sloth\\Documents\\GitHub\\Pteronotus-\\labelled_files\\durationsocialcall\\socialcallspter.csv")
@@ -192,6 +192,25 @@ combined_data$call.type[combined_data$call.type=="A"]<-"CC"
 combined_data$call.type[combined_data$call.type=="feedign buzz"]<-"B"
 
 combined_data$call.type[combined_data$call.type=="Search Call"]<-"B"
+```
+
+```{r}
+#comparing the data sets to see where this discrepancy is coming from
+csv_files <- tools::file_path_sans_ext(
+  list.files("C:/Users/sloth/Box/UIC BatLab/Analysis Pipeline Protocols/Pteronotus Behavior/AudioBattyExports",
+             pattern = "\\.csv$", ignore.case = TRUE, recursive = FALSE)
+)
+
+df_files <- unique(tools::file_path_sans_ext(basename(combined_data$source)))
+
+missing_from_df     <- setdiff(csv_files, df_files)
+missing_from_folder <- setdiff(df_files, csv_files)
+
+length(missing_from_df)    # 0 means every CSV is represented
+missing_from_df
+length(missing_from_folder)
+missing_from_folder
+
 ```
 
 
